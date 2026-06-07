@@ -10,3 +10,7 @@ extracted_*.png
 index_light_backup.html
 HANDOFF.md
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
