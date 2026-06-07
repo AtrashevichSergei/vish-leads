@@ -14,6 +14,10 @@
   yt_context.py channel    <url|handle|UC...>   [--max 15] [--json]
   yt_context.py video      <url|id>             [--lang ru,en] [--json]
   yt_context.py transcript <url|id>             [--lang ru,en] [--json]
+  yt_context.py corpus     <url|handle|UC...>   [--max 15] [--lang ru,en] [--json]
+
+`corpus` собирает весь доступный текст канала в один корпус: список роликов
++ транскрипты каждого. Это сырьё для «единой стратегии / слепка автора».
 """
 from __future__ import annotations
 
@@ -259,6 +263,50 @@ def fetch_channel(channel: str, max_items: int) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Корпус канала: список роликов + все транскрипты в одном объекте              #
+# --------------------------------------------------------------------------- #
+def fetch_corpus(channel: str, max_items: int, langs: list[str]) -> dict:
+    ch = fetch_channel(channel, max_items)
+    items, words_total, with_tr = [], 0, 0
+    for v in ch["videos"]:
+        try:
+            data = fetch_video(v["videoId"], langs)
+        except Exception as e:  # noqa: BLE001 — один сбойный ролик не валит весь прогон
+            data = {"videoId": v["videoId"], "title": v["title"],
+                    "transcript": None, "error": str(e)}
+        tr = data.get("transcript")
+        if tr:
+            with_tr += 1
+            words_total += len(tr.split())
+        items.append({
+            "videoId": data["videoId"],
+            "title": data.get("title") or v["title"],
+            "published": v.get("published"),
+            "url": v["link"],
+            "transcript": tr,
+        })
+    return {
+        "channelId": ch["channelId"],
+        "author": ch["author"],
+        "videos_total": len(items),
+        "videos_with_transcript": with_tr,
+        "words_total": words_total,
+        "items": items,
+    }
+
+
+def corpus_to_markdown(c: dict) -> str:
+    out = [f"# Корпус канала: {c.get('author')} ({c['channelId']})",
+           f"\nРоликов: {c['videos_total']} · с транскриптом: "
+           f"{c['videos_with_transcript']} · слов: ~{c['words_total']}\n"]
+    for i, v in enumerate(c["items"], 1):
+        out.append(f"\n## {i}. {v['title']}")
+        out.append(f"{v['url']}  ·  {v.get('published') or ''}")
+        out.append(f"\n{v['transcript'] or '_(транскрипт недоступен)_'}\n")
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------- #
 # Вывод                                                                        #
 # --------------------------------------------------------------------------- #
 def print_human(cmd: str, data: dict) -> None:
@@ -284,7 +332,7 @@ def print_human(cmd: str, data: dict) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="YouTube context reader")
-    p.add_argument("command", choices=["channel", "video", "transcript"])
+    p.add_argument("command", choices=["channel", "video", "transcript", "corpus"])
     p.add_argument("target", help="URL / handle / videoId / channelId")
     p.add_argument("--lang", default="ru,en", help="приоритет языков, напр. ru,en")
     p.add_argument("--max", type=int, default=15, help="кол-во роликов канала")
@@ -295,6 +343,13 @@ def main() -> int:
     try:
         if args.command == "channel":
             data = fetch_channel(args.target, args.max)
+        elif args.command == "corpus":
+            data = fetch_corpus(args.target, args.max, langs)
+            if args.json:
+                print(json.dumps(data, ensure_ascii=False, indent=2))
+            else:
+                print(corpus_to_markdown(data))
+            return 0
         else:
             data = fetch_video(args.target, langs)
             if args.command == "transcript":

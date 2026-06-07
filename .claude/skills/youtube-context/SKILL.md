@@ -41,6 +41,10 @@ python3 .claude/skills/youtube-context/scripts/yt_context.py transcript "VIDEO_I
 
 # JSON-вывод (удобно для дальнейшей обработки)
 python3 .claude/skills/youtube-context/scripts/yt_context.py video "VIDEO_ID" --json
+
+# ВЕСЬ канал в один корпус (список роликов + все транскрипты) —
+# сырьё для «единой стратегии / слепка автора»
+python3 .claude/skills/youtube-context/scripts/yt_context.py corpus "https://youtube.com/@crypto_frontman" --max 15 > corpus.md
 ```
 
 Параметры:
@@ -72,5 +76,8 @@ python3 .claude/skills/youtube-context/scripts/yt_context.py video "VIDEO_ID" --
 
 ## После извлечения
 
-Собранный текст используй для саммари/разбора. Для построения
-контент-стратегии по каналу шаблон — в `references/strategy-template.md`.
+Собранный текст используй для саммари/разбора. Шаблоны:
+- `references/strategy-template.md` — контент-стратегия по каналу.
+- `references/trader-clone-playbook.md` — «слепок автора»: метод входа/выхода,
+  риск-менеджмент, манера и подача. Заполняется ТОЛЬКО фактурой из `corpus`,
+  без выдумывания правил за реального трейдера.
